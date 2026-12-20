@@ -1,22 +1,21 @@
-// Tiny static server for local play: node serve.ts -> http://localhost:8080
-import { createServer } from 'node:http';
+// Tiny static server so Skyneedle can be previewed locally with one command.
 import { readFile } from 'node:fs/promises';
-import { join, normalize } from 'node:path';
+import { createServer } from 'node:http';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('.', import.meta.url));
-const types = { '.html': 'text/html', '.jpg': 'image/jpeg', '.png': 'image/png', '.md': 'text/plain' };
+const root = join(dirname(fileURLToPath(import.meta.url)), 'game');
+const port = Number(process.env.PORT ?? 8080);
 
-createServer(async (req, res) => {
-  let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (path === '/') path = '/game/index.html';
-  const file = normalize(join(root, path));
-  if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
+const server = createServer(async (_req, res) => {
   try {
-    const body = await readFile(file);
-    const ext = file.slice(file.lastIndexOf('.'));
-    res.writeHead(200, { 'content-type': types[ext] || 'application/octet-stream' }).end(body);
+    const page = await readFile(join(root, 'index.html'));
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(page);
   } catch {
-    res.writeHead(404).end('not found');
+    res.writeHead(500, { 'content-type': 'text/plain' });
+    res.end('game/index.html not found');
   }
-}).listen(8080, () => console.log('http://localhost:8080'));
+});
+
+server.listen(port, () => console.log(`skyneedle preview at http://localhost:${port}`));
